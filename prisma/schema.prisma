@@ -1,0 +1,204 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+enum Currency {
+  USD
+  NGN
+}
+
+enum DealStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  IN_PROGRESS
+  COMPLETED
+  ARCHIVED
+}
+
+enum ApprovalStatus {
+  DRAFT
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+}
+
+enum PaymentStatus {
+  UNPAID
+  CHECKOUT_CREATED
+  PROCESSING
+  PAID
+  FAILED
+  EXPIRED
+}
+
+enum WebhookProcessStatus {
+  PROCESSED
+  IGNORED
+  FAILED
+}
+
+enum RecoveryStatus {
+  GENERATED
+  DISPATCHED_SIMULATED
+  RESOLVED
+}
+
+model User {
+  id             String          @id @default(cuid())
+  email          String          @unique
+  name           String
+  passwordHash   String
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+  sessions       Session[]
+  deals          Deal[]
+  approvalEvents ApprovalEvent[]
+  auditLogs      AuditLog[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Deal {
+  id               String             @id @default(cuid())
+  userId           String
+  title            String
+  clientName       String
+  clientEmail      String?
+  rawBrief         String
+  currency         Currency           @default(USD)
+  totalAmountMinor Int
+  status           DealStatus         @default(PENDING_APPROVAL)
+  aiSummary        String?
+  aiProvider       String?
+  aiModel          String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
+  user             User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  milestones       Milestone[]
+  approvalEvents   ApprovalEvent[]
+  recoveries       RecoveryFollowUp[]
+  auditLogs        AuditLog[]
+
+  @@index([userId, createdAt])
+}
+
+model Milestone {
+  id                 String             @id @default(cuid())
+  dealId             String
+  sequenceOrder      Int
+  title              String
+  deliverableSummary String
+  dueDays            Int?
+  currency           Currency
+  amountMinor        Int
+  approvalStatus     ApprovalStatus     @default(PENDING_APPROVAL)
+  paymentStatus      PaymentStatus      @default(UNPAID)
+  approvedByUserId   String?
+  approvedAt         DateTime?
+  paidAt             DateTime?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+  deal               Deal               @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  approvalEvents     ApprovalEvent[]
+  paymentSessions    PaymentSession[]
+  recoveries         RecoveryFollowUp[]
+
+  @@unique([dealId, sequenceOrder])
+  @@index([dealId])
+}
+
+model ApprovalEvent {
+  id           String     @id @default(cuid())
+  dealId       String
+  milestoneId  String?
+  actorUserId  String
+  action       String
+  notes        String?
+  snapshotJson String
+  createdAt    DateTime   @default(now())
+  deal         Deal       @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  milestone    Milestone? @relation(fields: [milestoneId], references: [id], onDelete: SetNull)
+  actor        User       @relation(fields: [actorUserId], references: [id], onDelete: Cascade)
+
+  @@index([dealId, createdAt])
+}
+
+model PaymentSession {
+  id                    String    @id @default(cuid())
+  milestoneId           String
+  stripeSessionId       String    @unique
+  stripePaymentIntentId String?   @unique
+  checkoutUrl           String
+  currency              Currency
+  amountMinor           Int
+  status                String
+  expiresAt             DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  milestone             Milestone @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@index([milestoneId])
+}
+
+model WebhookEvent {
+  id              String               @id @default(cuid())
+  stripeEventId   String               @unique
+  eventType       String
+  stripeObjectId  String?
+  processedStatus WebhookProcessStatus
+  errorMessage    String?
+  payloadJson     String
+  receivedAt      DateTime             @default(now())
+  processedAt     DateTime?
+}
+
+model RecoveryFollowUp {
+  id              String         @id @default(cuid())
+  dealId          String
+  milestoneId     String
+  triggerEventId  String         @unique
+  failureReason   String
+  failureCode     String?
+  declineCode     String?
+  draftSubject    String
+  draftBody       String
+  suggestedAction String
+  deliveryMode    String         @default("SIMULATED_OUTBOX")
+  status          RecoveryStatus @default(DISPATCHED_SIMULATED)
+  aiGenerated     Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deal            Deal           @relation(fields: [dealId], references: [id], onDelete: Cascade)
+  milestone       Milestone      @relation(fields: [milestoneId], references: [id], onDelete: Cascade)
+
+  @@index([milestoneId, createdAt])
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  dealId       String?
+  milestoneId  String?
+  eventType    String
+  metadataJson String
+  createdAt    DateTime @default(now())
+  user         User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  deal         Deal?    @relation(fields: [dealId], references: [id], onDelete: SetNull)
+
+  @@index([dealId, createdAt])
+}

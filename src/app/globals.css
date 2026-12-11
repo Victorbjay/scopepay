@@ -1,0 +1,25 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-display: var(--font-calistoga), Georgia, serif;
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, monospace;
+  --color-navy: #1E3A5F;
+  --color-action: #2563EB;
+  --color-verified: #16A34A;
+  --color-surface: #F8FAFC;
+  --color-ink: #0F172A;
+  --color-muted: #475569;
+  --color-border: #CBD5E1;
+  --color-danger: #DC2626;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+  background: rgb(15 23 42 / 0.55);
+}

@@ -1,0 +1,16 @@
+{
+  "name": "scopepay-e2e",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Opaque-box 4-tier E2E test suite for ScopePay",
+  "scripts": {
+    "test": "node runner.mjs --tier=all",
+    "self-check": "node runner.mjs --self-check",
+    "list": "node runner.mjs --list"
+  },
+  "dependencies": {
+    "playwright-core": "1.65.1",
+    "stripe": "^23.3.0"
+  }
+}
